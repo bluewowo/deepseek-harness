@@ -370,12 +370,17 @@ export class ReactLoopAgent implements Agent {
         continue
       }
 
+      // On a max-tokens finish `blocks()` has dropped the tool-call blocks it
+      // cannot execute safely, so a replay state projected from the full
+      // response no longer describes the recorded content and would fail the
+      // next replay with INVALID_REPLAY_STATE. Record the message as foreign.
+      const replayState = finish.kind === 'max-tokens' ? undefined : assembler.replayState
       const message = createAssistantMessage({
         content: assembler.blocks(),
         source: {
           provider: request.provider,
           model: request.model,
-          ...assembler.replayState !== undefined ? { replayState: assembler.replayState } : {},
+          ...replayState !== undefined ? { replayState } : {},
         },
       })
       this.session.append(
